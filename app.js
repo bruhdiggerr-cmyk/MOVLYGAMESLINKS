@@ -51,13 +51,31 @@ function initSchoolFilterOverlay() {
   }
 }
 
-saveFilterBtn.addEventListener("click", () => {
+function handleSaveFilter(e) {
+  if (e && typeof e.preventDefault === "function") {
+    e.preventDefault();
+  }
   const chosen = document.querySelector('input[name="schoolFilter"]:checked');
-  selectedFilter = chosen ? chosen.value : "all";
-  localStorage.setItem(STORAGE_KEY, selectedFilter);
+  selectedFilter = (chosen && chosen.value) ? chosen.value : "all";
+  try {
+    localStorage.setItem(STORAGE_KEY, selectedFilter);
+  } catch (_) {}
   updateFilterUI();
   closeFilterModal();
-});
+}
+
+if (saveFilterBtn) {
+  saveFilterBtn.onclick = handleSaveFilter;
+  saveFilterBtn.addEventListener("click", handleSaveFilter);
+}
+
+if (modalBackdrop) {
+  modalBackdrop.addEventListener("click", (e) => {
+    if (e.target === modalBackdrop) {
+      handleSaveFilter(e);
+    }
+  });
+}
 
 changeFilterBtn.addEventListener("click", () => {
   openFilterModal();
