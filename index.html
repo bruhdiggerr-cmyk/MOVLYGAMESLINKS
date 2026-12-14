@@ -85,6 +85,13 @@ const searchEl = document.getElementById("search");
 
 let allLinks = [];
 
+function parseLinksText(text) {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0 && !line.startsWith("#"));
+}
+
 function renderLinks(filterText) {
   const q = filterText.trim().toLowerCase();
   const filtered = q
@@ -113,22 +120,51 @@ searchEl.addEventListener("input", () => {
   renderLinks(searchEl.value);
 });
 
-fetch("links.txt?v=" + Date.now(), { cache: "no-store" })
-  .then((res) => {
-    if (!res.ok) throw new Error("HTTP " + res.status);
-    return res.text();
-  })
-  .then((text) => {
-    allLinks = text
-      .split(/?
-/)
-      .map((line) => line.trim())
-      .filter((line) => line.length > 0 && !line.startsWith("#"));
-    renderLinks(searchEl.value);
-  })
-  .catch(() => {
-    statusEl.textContent = "could not load links.txt (run via a local server or GitHub Pages)";
+function loadViaXHR(url) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("GET", url, true);
+    xhr.onload = () => {
+      if ((xhr.status >= 200 && xhr.status < 300) || (xhr.status === 0 && xhr.responseText)) {
+        resolve(xhr.responseText);
+      } else {
+        reject(new Error("XHR " + xhr.status));
+      }
+    };
+    xhr.onerror = () => reject(new Error("XHR network error"));
+    xhr.send();
   });
+}
+
+async function loadLinks() {
+  const txtUrl = new URL("links.txt", window.location.href);
+  txtUrl.searchParams.set("t", Date.now().toString());
+
+  try {
+    const res = await fetch(txtUrl.toString(), { cache: "no-store" });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const text = await res.text();
+    allLinks = parseLinksText(text);
+    renderLinks(searchEl.value);
+    return;
+  } catch (err) {
+    // Fallback to XHR (handles certain local/server setups)
+  }
+
+  try {
+    const text = await loadViaXHR(txtUrl.toString());
+    allLinks = parseLinksText(text);
+    renderLinks(searchEl.value);
+    return;
+  } catch (err) {
+    const isFile = window.location.protocol === "file:";
+    statusEl.textContent = isFile
+      ? "Browser blocked reading links.txt on file:// — open via a local server or GitHub Pages."
+      : "Could not load links.txt — make sure links.txt is in the same folder as this HTML file.";
+  }
+}
+
+loadLinks();
 </script>
 </body>
 </html>
