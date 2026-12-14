@@ -14,21 +14,66 @@ body {
 }
 
 main {
-  max-width: 780px;
+  max-width: 860px;
   margin: 0 auto;
+}
+
+.header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
 }
 
 h1 {
   font-size: 20px;
   font-weight: normal;
-  margin: 0 0 12px;
+  margin: 0;
   color: #ffffff;
+}
+
+.controls-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+button {
+  background-color: #3a3a3a;
+  color: #ffffff;
+  border: 1px solid #5c5c5c;
+  padding: 6px 10px;
+  font-family: monospace;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  background-color: #474747;
+  border-color: #8c8c8c;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+#change-filter-btn {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 900;
+  background-color: #222222;
+  border-color: #666666;
 }
 
 #status {
   font-size: 13px;
   color: #b5b5b5;
-  margin-bottom: 18px;
+  margin-bottom: 14px;
 }
 
 #search {
@@ -40,7 +85,7 @@ h1 {
   padding: 8px 10px;
   font-family: monospace;
   font-size: 14px;
-  margin-bottom: 20px;
+  margin-bottom: 16px;
 }
 
 #search:focus {
@@ -55,116 +100,170 @@ ul {
 }
 
 li {
-  padding: 6px 0;
+  padding: 8px 0;
   border-bottom: 1px solid #383838;
-  word-break: break-all;
 }
 
-a {
+.link-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.link-url {
   color: #ffffff;
   text-decoration: none;
+  word-break: break-all;
+  flex: 1 1 420px;
 }
 
-a:hover {
+.link-url:hover {
   text-decoration: underline;
+}
+
+.link-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px 7px;
+  font-size: 11px;
+  border: 1px solid #666666;
+  background-color: #333333;
+  color: #ffffff;
+}
+
+.badge-unblocked {
+  border-color: #4a8f5d;
+  color: #a8e6b8;
+}
+
+.badge-blocked {
+  border-color: #b54b4b;
+  color: #f5a6a6;
+}
+
+.badge-unknown {
+  border-color: #8c7a3b;
+  color: #ebd78d;
+}
+
+.check-detail {
+  margin-top: 5px;
+  font-size: 12px;
+  color: #c2c2c2;
+  word-break: break-word;
+}
+
+/* Pre-load School Filter Modal */
+#filter-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(18, 18, 18, 0.94);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+#filter-modal-backdrop.hidden {
+  display: none;
+}
+
+.modal-box {
+  width: 100%;
+  max-width: 440px;
+  background-color: #2b2b2b;
+  border: 1px solid #666666;
+  padding: 20px;
+  box-sizing: border-box;
+}
+
+.modal-box h2 {
+  margin: 0 0 10px;
+  font-size: 18px;
+  font-weight: normal;
+  color: #ffffff;
+}
+
+.modal-box p {
+  margin: 0 0 14px;
+  font-size: 13px;
+  color: #c4c4c4;
+}
+
+.filter-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.filter-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background-color: #353535;
+  border: 1px solid #4d4d4d;
+  cursor: pointer;
+  font-size: 13px;
+  color: #ffffff;
+}
+
+.filter-option input {
+  margin: 0;
+}
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
 </style>
 </head>
 <body>
+
+<button id="change-filter-btn" type="button" title="Switch School Filter">Change Filter</button>
+
+<div id="filter-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="filter-modal-title">
+  <div class="modal-box">
+    <h2 id="filter-modal-title">Select Your School Filter</h2>
+    <p>Choose which filter profile to test links against. Saved locally in your browser.</p>
+    <div class="filter-options" id="filter-options">
+      <label class="filter-option"><input type="radio" name="schoolFilter" value="goguardian"> GoGuardian</label>
+      <label class="filter-option"><input type="radio" name="schoolFilter" value="lightspeed"> Lightspeed</label>
+      <label class="filter-option"><input type="radio" name="schoolFilter" value="securly"> Securly</label>
+      <label class="filter-option"><input type="radio" name="schoolFilter" value="linewize"> Linewize</label>
+      <label class="filter-option"><input type="radio" name="schoolFilter" value="cisco_umbrella"> Cisco Umbrella</label>
+      <label class="filter-option"><input type="radio" name="schoolFilter" value="all"> Check All</label>
+    </div>
+    <div class="modal-actions">
+      <button id="save-filter-btn" type="button">Continue</button>
+    </div>
+  </div>
+</div>
+
 <main>
-  <h1>MovlyLinks</h1>
+  <div class="header-row">
+    <h1>MovlyLinks</h1>
+    <div class="controls-bar">
+      <span id="active-filter-label" class="badge">Filter: Check All</span>
+      <button id="scan-all-btn" type="button">Scan All Links</button>
+    </div>
+  </div>
   <div id="status">loading links...</div>
   <input id="search" type="search" placeholder="filter links..." autocomplete="off">
   <ul id="list"></ul>
 </main>
 
-<script>
-const listEl = document.getElementById("list");
-const statusEl = document.getElementById("status");
-const searchEl = document.getElementById("search");
-
-let allLinks = [];
-
-function parseLinksText(text) {
-  return text
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line.length > 0 && !line.startsWith("#"));
-}
-
-function renderLinks(filterText) {
-  const q = filterText.trim().toLowerCase();
-  const filtered = q
-    ? allLinks.filter((url) => url.toLowerCase().includes(q))
-    : allLinks;
-
-  listEl.textContent = "";
-  const frag = document.createDocumentFragment();
-
-  for (const url of filtered) {
-    const li = document.createElement("li");
-    const a = document.createElement("a");
-    a.href = url;
-    a.textContent = url;
-    a.target = "_blank";
-    a.rel = "noopener noreferrer";
-    li.appendChild(a);
-    frag.appendChild(li);
-  }
-
-  listEl.appendChild(frag);
-  statusEl.textContent = filtered.length + " of " + allLinks.length + " links";
-}
-
-searchEl.addEventListener("input", () => {
-  renderLinks(searchEl.value);
-});
-
-function loadViaXHR(url) {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open("GET", url, true);
-    xhr.onload = () => {
-      if ((xhr.status >= 200 && xhr.status < 300) || (xhr.status === 0 && xhr.responseText)) {
-        resolve(xhr.responseText);
-      } else {
-        reject(new Error("XHR " + xhr.status));
-      }
-    };
-    xhr.onerror = () => reject(new Error("XHR network error"));
-    xhr.send();
-  });
-}
-
-async function loadLinks() {
-  const txtUrl = new URL("links.txt", window.location.href);
-  txtUrl.searchParams.set("t", Date.now().toString());
-
-  try {
-    const res = await fetch(txtUrl.toString(), { cache: "no-store" });
-    if (!res.ok) throw new Error("HTTP " + res.status);
-    const text = await res.text();
-    allLinks = parseLinksText(text);
-    renderLinks(searchEl.value);
-    return;
-  } catch (err) {
-    // Fallback to XHR (handles certain local/server setups)
-  }
-
-  try {
-    const text = await loadViaXHR(txtUrl.toString());
-    allLinks = parseLinksText(text);
-    renderLinks(searchEl.value);
-    return;
-  } catch (err) {
-    const isFile = window.location.protocol === "file:";
-    statusEl.textContent = isFile
-      ? "Browser blocked reading links.txt on file:// — open via a local server or GitHub Pages."
-      : "Could not load links.txt — make sure links.txt is in the same folder as this HTML file.";
-  }
-}
-
-loadLinks();
-</script>
+<script src="app.js"></script>
 </body>
 </html>
