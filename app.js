@@ -91,37 +91,113 @@ function parseLinksText(text) {
 function normalizeStatusBadge(rawStatus) {
   const s = String(rawStatus || "unknown").toLowerCase();
   if (s === "unblocked" || s === "allowed") {
-    return { label: "Unblocked", cls: "badge badge-unblocked" };
+    return { label: "✅ Unblocked", cls: "badge badge-unblocked", state: "unblocked" };
   }
   if (s === "blocked") {
-    return { label: "Blocked", cls: "badge badge-blocked" };
+    return { label: "❌ Blocked", cls: "badge badge-blocked", state: "blocked" };
   }
-  return { label: "Uncategorized/Unknown", cls: "badge badge-unknown" };
+  return { label: "Uncategorized/Unknown", cls: "badge badge-unknown", state: "unknown" };
 }
 
-function formatResultDetails(data, filterKey) {
-  const parts = [];
-  const perFilterEntry = data && data.perFilter && filterKey !== "all" ? data.perFilter[filterKey] : null;
-  const category = (perFilterEntry && perFilterEntry.category) || data.category || "Uncategorized";
-  parts.push("Category: " + category);
+function collectBlockers(data, filterKey) {
+  const blockers = [];
 
-  if (filterKey === "all" && data.perFilter) {
-    const summaryItems = Object.entries(data.perFilter).map(([k, v]) => {
-      const name = FILTER_NAMES[k] || k;
-      const st = normalizeStatusBadge(v.status).label;
-      return `${name}: ${st} (${v.category || "Uncategorized"})`;
-    });
-    if (summaryItems.length > 0) {
-      parts.push(summaryItems.join(" | "));
+  if (filterKey !== "all" && data.perFilter && data.perFilter[filterKey]) {
+    const entry = data.perFilter[filterKey];
+    for (const d of (entry.dnsFlags || [])) {
+      blockers.push(`${FILTER_NAMES[filterKey] || filterKey} — ${d}`);
+    }
+    for (const r of (entry.ruleHits || [])) {
+      blockers.push(`${FILTER_NAMES[filterKey] || filterKey} — ${r}`);
+    }
+    if (entry.status === "blocked" && blockers.length === 0 && entry.reason) {
+      blockers.push(`${FILTER_NAMES[filterKey] || filterKey} — ${entry.reason}`);
+    }
+  } else if (data.perFilter) {
+    for (const [fKey, entry] of Object.entries(data.perFilter)) {
+      if (entry.status === "blocked") {
+        const label = FILTER_NAMES[fKey] || fKey;
+        const reasons = [...(entry.dnsFlags || []), ...(entry.ruleHits || [])];
+        if (reasons.length > 0) {
+          for (const item of reasons) {
+            blockers.push(`${label}: ${item}`);
+          }
+        } else if (entry.reason) {
+          blockers.push(`${label}: ${entry.reason}`);
+        }
+      }
     }
   }
 
-  const reason = (perFilterEntry && perFilterEntry.reason) || data.reason;
-  if (reason) {
-    parts.push("Details: " + reason);
+  if (data.http && Array.isArray(data.http.blockSignals)) {
+    for (const sig of data.http.blockSignals) {
+      const formatted = `HTTP/Network: ${sig}`;
+      if (!blockers.includes(formatted)) {
+        blockers.push(formatted);
+      }
+    }
   }
 
-  return parts.join(" • ");
+  if (blockers.length === 0 && data.reason && String(data.status).toLowerCase() === "blocked") {
+    for (const part of String(data.reason).split(" | ")) {
+      if (part.trim()) blockers.push(part.trim());
+    }
+  }
+
+  return blockers;
+}
+
+function renderDetailView(detailEl, data, filterKey, statusState) {
+  detailEl.textContent = "";
+
+  const entry = data && data.perFilter && filterKey !== "all" ? data.perFilter[filterKey] : null;
+  const category = (entry && entry.category) || data.category || "Uncategorized";
+  const blockers = collectBlockers(data, filterKey);
+
+  const box = document.createElement("div");
+  box.className = "blocker-box";
+  if (statusState === "blocked") {
+    box.classList.add("blocker-box-blocked");
+  } else if (statusState === "unblocked") {
+    box.classList.add("blocker-box-unblocked");
+  }
+
+  const metaLine = document.createElement("div");
+  const iconPrefix = statusState === "blocked" ? "❌ " : (statusState === "unblocked" ? "✅ " : "");
+  metaLine.textContent = `${iconPrefix}Category: ${category}`;
+  box.appendChild(metaLine);
+
+  if (statusState === "blocked") {
+    const titleEl = document.createElement("div");
+    titleEl.textContent = "Blockers found:";
+    titleEl.style.marginTop = "4px";
+    box.appendChild(titleEl);
+
+    const ul = document.createElement("ul");
+    ul.className = "blocker-list";
+    const itemsToShow = blockers.length > 0 ? blockers : [(entry && entry.reason) || data.reason || "Blocked by filter"];
+    for (const b of itemsToShow) {
+      const itemLi = document.createElement("li");
+      itemLi.textContent = `❌ ${b}`;
+      ul.appendChild(itemLi);
+    }
+    box.appendChild(ul);
+  } else if (statusState === "unblocked") {
+    const okLine = document.createElement("div");
+    okLine.textContent = "✅ No active blockers detected for this check.";
+    okLine.style.marginTop = "3px";
+    okLine.style.color = "#b8f2c7";
+    box.appendChild(okLine);
+  } else {
+    const unkLine = document.createElement("div");
+    const reasonText = (entry && entry.reason) || data.reason || "Could not confirm block or category status.";
+    unkLine.textContent = reasonText;
+    unkLine.style.marginTop = "3px";
+    unkLine.style.color = "#f0dfa0";
+    box.appendChild(unkLine);
+  }
+
+  detailEl.appendChild(box);
 }
 
 function applyResultToRow(url, resultPayload, filterKey) {
@@ -138,24 +214,21 @@ function applyResultToRow(url, resultPayload, filterKey) {
 
   badgeEl.className = badgeInfo.cls;
   badgeEl.textContent = badgeInfo.label;
-  detailEl.textContent = formatResultDetails(resultPayload, filterKey);
+  renderDetailView(detailEl, resultPayload, filterKey, badgeInfo.state);
 }
 
 async function checkSingleLink(url, triggerBtn = null) {
   const activeFilter = selectedFilter || "all";
+  const safeId = encodeURIComponent(url);
+  const badgeEl = document.querySelector(`[data-badge-for="${safeId}"]`);
+  const detailEl = document.querySelector(`[data-detail-for="${safeId}"]`);
 
   if (!WORKER_URL || WORKER_URL === "YOUR_CLOUDFLARE_WORKER_URL") {
-    const safeId = encodeURIComponent(url);
-    const detailEl = document.querySelector(`[data-detail-for="${safeId}"]`);
     if (detailEl) {
       detailEl.textContent = "Set WORKER_URL at the top of app.js to your deployed Cloudflare Worker URL.";
     }
     return null;
   }
-
-  const safeId = encodeURIComponent(url);
-  const badgeEl = document.querySelector(`[data-badge-for="${safeId}"]`);
-  const detailEl = document.querySelector(`[data-detail-for="${safeId}"]`);
 
   if (triggerBtn) triggerBtn.disabled = true;
   if (badgeEl) {
@@ -163,7 +236,7 @@ async function checkSingleLink(url, triggerBtn = null) {
     badgeEl.textContent = "Checking...";
   }
   if (detailEl) {
-    detailEl.textContent = "Querying Worker (" + (FILTER_NAMES[activeFilter] || activeFilter) + ")...";
+    detailEl.textContent = "Checking against " + (FILTER_NAMES[activeFilter] || activeFilter) + "...";
   }
 
   try {
