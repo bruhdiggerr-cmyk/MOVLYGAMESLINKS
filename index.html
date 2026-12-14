@@ -264,14 +264,14 @@ li {
 <div id="filter-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="filter-modal-title">
   <div class="modal-box">
     <h2 id="filter-modal-title">Select Your School Filter</h2>
-    <p>Choose which filter profile to test links against. Saved locally in your browser.</p>
+    <p>Choose which filter you use so links are checked against your specific blocker.</p>
     <div class="filter-options" id="filter-options">
-      <label class="filter-option"><input type="radio" name="schoolFilter" value="goguardian"> GoGuardian</label>
+      <label class="filter-option"><input type="radio" name="schoolFilter" value="goguardian" checked="checked"> GoGuardian</label>
       <label class="filter-option"><input type="radio" name="schoolFilter" value="lightspeed"> Lightspeed</label>
       <label class="filter-option"><input type="radio" name="schoolFilter" value="securly"> Securly</label>
       <label class="filter-option"><input type="radio" name="schoolFilter" value="linewize"> Linewize</label>
       <label class="filter-option"><input type="radio" name="schoolFilter" value="cisco_umbrella"> Cisco Umbrella</label>
-      <label class="filter-option"><input type="radio" name="schoolFilter" value="all" checked="checked"> Check All</label>
+      <label class="filter-option"><input type="radio" name="schoolFilter" value="all"> Check All</label>
     </div>
     <div class="modal-actions">
       <button id="save-filter-btn" type="button">Continue</button>
@@ -283,7 +283,7 @@ li {
   <div class="header-row">
     <h1>MovlyLinks</h1>
     <div class="controls-bar">
-      <span id="active-filter-label" class="badge">Filter: Check All</span>
+      <span id="active-filter-label" class="badge">Filter: GoGuardian</span>
       <button id="scan-all-btn" type="button">Scan All Links</button>
     </div>
   </div>
