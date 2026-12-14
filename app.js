@@ -24,13 +24,20 @@ let selectedFilter = localStorage.getItem(STORAGE_KEY) || "";
 const checkResultsCache = new Map();
 let isScanningAll = false;
 
+function getEffectiveFilter() {
+  if (selectedFilter && FILTER_NAMES[selectedFilter]) {
+    return selectedFilter;
+  }
+  return "goguardian";
+}
+
 function updateFilterUI() {
-  const effective = selectedFilter || "all";
+  const effective = getEffectiveFilter();
   activeFilterLabel.textContent = "Filter: " + (FILTER_NAMES[effective] || effective);
 }
 
 function openFilterModal() {
-  const current = selectedFilter || "all";
+  const current = getEffectiveFilter();
   const radios = document.querySelectorAll('input[name="schoolFilter"]');
   for (const r of radios) {
     r.checked = r.value === current;
@@ -44,11 +51,9 @@ function closeFilterModal() {
 
 function initSchoolFilterOverlay() {
   updateFilterUI();
-  if (!selectedFilter || !FILTER_NAMES[selectedFilter]) {
-    openFilterModal();
-  } else {
-    closeFilterModal();
-  }
+  // Always prompt on load to pick your blocker unless explicitly confirmed in this session,
+  // while pre-selecting your saved blocker so you only pick what you are.
+  openFilterModal();
 }
 
 function handleSaveFilter(e) {
@@ -56,12 +61,15 @@ function handleSaveFilter(e) {
     e.preventDefault();
   }
   const chosen = document.querySelector('input[name="schoolFilter"]:checked');
-  selectedFilter = (chosen && chosen.value) ? chosen.value : "all";
+  selectedFilter = (chosen && chosen.value) ? chosen.value : "goguardian";
   try {
     localStorage.setItem(STORAGE_KEY, selectedFilter);
   } catch (_) {}
   updateFilterUI();
   closeFilterModal();
+  if (checkResultsCache.size > 0) {
+    renderLinks(searchEl.value);
+  }
 }
 
 if (saveFilterBtn) {
@@ -153,6 +161,7 @@ function renderDetailView(detailEl, data, filterKey, statusState) {
   const entry = data && data.perFilter && filterKey !== "all" ? data.perFilter[filterKey] : null;
   const category = (entry && entry.category) || data.category || "Uncategorized";
   const blockers = collectBlockers(data, filterKey);
+  const filterLabel = FILTER_NAMES[filterKey] || filterKey;
 
   const box = document.createElement("div");
   box.className = "blocker-box";
@@ -164,7 +173,7 @@ function renderDetailView(detailEl, data, filterKey, statusState) {
 
   const metaLine = document.createElement("div");
   const iconPrefix = statusState === "blocked" ? "❌ " : (statusState === "unblocked" ? "✅ " : "");
-  metaLine.textContent = `${iconPrefix}Category: ${category}`;
+  metaLine.textContent = `${iconPrefix}Blocker: ${filterLabel} • Category: ${category}`;
   box.appendChild(metaLine);
 
   if (statusState === "blocked") {
@@ -184,7 +193,7 @@ function renderDetailView(detailEl, data, filterKey, statusState) {
     box.appendChild(ul);
   } else if (statusState === "unblocked") {
     const okLine = document.createElement("div");
-    okLine.textContent = "✅ No active blockers detected for this check.";
+    okLine.textContent = `✅ No active blockers detected for ${filterLabel}.`;
     okLine.style.marginTop = "3px";
     okLine.style.color = "#b8f2c7";
     box.appendChild(okLine);
@@ -218,7 +227,7 @@ function applyResultToRow(url, resultPayload, filterKey) {
 }
 
 async function checkSingleLink(url, triggerBtn = null) {
-  const activeFilter = selectedFilter || "all";
+  const activeFilter = getEffectiveFilter();
   const safeId = encodeURIComponent(url);
   const badgeEl = document.querySelector(`[data-badge-for="${safeId}"]`);
   const detailEl = document.querySelector(`[data-detail-for="${safeId}"]`);
@@ -319,6 +328,7 @@ function renderLinks(filterText) {
 
   listEl.textContent = "";
   const frag = document.createDocumentFragment();
+  const effectiveFilter = getEffectiveFilter();
 
   for (const url of filtered) {
     const safeId = encodeURIComponent(url);
@@ -363,7 +373,7 @@ function renderLinks(filterText) {
 
     const cached = checkResultsCache.get(url);
     if (cached) {
-      applyResultToRow(url, cached.data, selectedFilter || "all");
+      applyResultToRow(url, cached.data, effectiveFilter);
     }
   }
 
