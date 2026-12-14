@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MovlyLinks</title>
+<style>
+body {
+  background-color: #2b2b2b;
+  color: #e6e6e6;
+  font-family: monospace;
+  margin: 0;
+  padding: 24px 20px 60px;
+}
+
+main {
+  max-width: 780px;
+  margin: 0 auto;
+}
+
+h1 {
+  font-size: 20px;
+  font-weight: normal;
+  margin: 0 0 12px;
+  color: #ffffff;
+}
+
+#status {
+  font-size: 13px;
+  color: #b5b5b5;
+  margin-bottom: 18px;
+}
+
+#search {
+  width: 100%;
+  box-sizing: border-box;
+  background-color: #3a3a3a;
+  color: #ffffff;
+  border: 1px solid #555555;
+  padding: 8px 10px;
+  font-family: monospace;
+  font-size: 14px;
+  margin-bottom: 20px;
+}
+
+#search:focus {
+  outline: none;
+  border-color: #999999;
+}
+
+ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+li {
+  padding: 6px 0;
+  border-bottom: 1px solid #383838;
+  word-break: break-all;
+}
+
+a {
+  color: #ffffff;
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>MovlyLinks</h1>
+  <div id="status">loading links...</div>
+  <input id="search" type="search" placeholder="filter links..." autocomplete="off">
+  <ul id="list"></ul>
+</main>
+
+<script>
+const listEl = document.getElementById("list");
+const statusEl = document.getElementById("status");
+const searchEl = document.getElementById("search");
+
+let allLinks = [];
+
+function renderLinks(filterText) {
+  const q = filterText.trim().toLowerCase();
+  const filtered = q
+    ? allLinks.filter((url) => url.toLowerCase().includes(q))
+    : allLinks;
+
+  listEl.textContent = "";
+  const frag = document.createDocumentFragment();
+
+  for (const url of filtered) {
+    const li = document.createElement("li");
+    const a = document.createElement("a");
+    a.href = url;
+    a.textContent = url;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    li.appendChild(a);
+    frag.appendChild(li);
+  }
+
+  listEl.appendChild(frag);
+  statusEl.textContent = filtered.length + " of " + allLinks.length + " links";
+}
+
+searchEl.addEventListener("input", () => {
+  renderLinks(searchEl.value);
+});
+
+fetch("links.txt?v=" + Date.now(), { cache: "no-store" })
+  .then((res) => {
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    return res.text();
+  })
+  .then((text) => {
+    allLinks = text
+      .split(/?
+/)
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0 && !line.startsWith("#"));
+    renderLinks(searchEl.value);
+  })
+  .catch(() => {
+    statusEl.textContent = "could not load links.txt (run via a local server or GitHub Pages)";
+  });
+</script>
+</body>
+</html>
